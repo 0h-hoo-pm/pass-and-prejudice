@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>통과와편견 — AI 테스트 판정</title>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --fg: #e4e4e7;
+      --muted: #71717a;
+      --accent: #6366f1;
+      --border: #1f1f23;
+      --card: #111116;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      margin: 0;
+      padding: 24px;
+      line-height: 1.6;
+    }
+    .container { max-width: 800px; margin: 0 auto; }
+    h1 { font-size: 1.5rem; margin: 0 0 4px; }
+    .subtitle { color: var(--muted); font-size: 0.875rem; margin: 0 0 24px; }
+    .hint {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-bottom: 24px;
+    }
+    .step {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .step-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    textarea, input[type="text"], select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-family: "JetBrains Mono", "Consolas", monospace;
+      font-size: 0.85rem;
+      resize: vertical;
+    }
+    textarea:focus, input:focus { outline: none; border-color: var(--accent); }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      margin-right: 8px;
+      margin-bottom: 8px;
+    }
+    button:hover { opacity: 0.9; }
+    button.secondary { background: transparent; border: 1px solid var(--border); color: var(--fg); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .category-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+    .category-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      padding: 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      text-align: left;
+    }
+    .category-btn:hover { border-color: var(--accent); }
+    .category-btn.active { border-color: var(--accent); background: rgba(99, 102, 241, 0.1); }
+    .choice-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      text-align: left;
+      width: 100%;
+    }
+    .choice-btn:hover { border-color: var(--accent); }
+    .choice-btn.selected { border-color: var(--accent); background: rgba(99, 102, 241, 0.1); }
+    .answer-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      margin-top: 8px;
+    }
+    .answer-table th, .answer-table td {
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: left;
+    }
+    .answer-table th { background: var(--bg); color: var(--muted); font-weight: 500; }
+    .question-btn {
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.75rem;
+      margin-right: 4px;
+    }
+    .question-btn.more { border-color: var(--border); color: var(--muted); }
+    .result-row {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 8px;
+    }
+    .verdict {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+    .verdict.ok { background: rgba(34, 197, 94, 0.15); color: #22c55e; }
+    .verdict.bad { background: rgba(239, 68, 68, 0.15); color: #ef4444; }
+    .verdict.warn { background: rgba(234, 179, 8, 0.15); color: #eab308; }
+    .verdict.unknown { background: rgba(100, 116, 139, 0.15); color: #64748b; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 16px;
+      padding: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .legend-item { display: flex; align-items: center; gap: 4px; }
+    .summary {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 16px;
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+    }
+    .summary-label { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .section-hidden { display: none; }
+    code { background: var(--bg); padding: 2px 5px; border-radius: 3px; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>통과와편견</h1>
+    <p class="subtitle">AI가 만든 테스트가 요구사항을 제대로 검사했는지 판정합니다. 코드를 고치지 않고, 확인할 곳만 보여줍니다.</p>
+
+    <div class="hint">
+      <strong>참고:</strong> 이 서비스는 <strong>작은 파이썬 함수</strong> 하나를 검사합니다.
+      명함 인식·영상처리 프로그램 전체를 검증하는 도구가 아닙니다.
+      AI가 "테스트 전부 통과"라고 한 뒤, 그 말이 맞는지 확인하고 싶을 때 씁니다.
+    </div>
+
+    <!-- 단계 1: 카테고리 선택 -->
+    <div class="step" id="step-category">
+      <div class="step-title">1. 검사할 함수 종류 선택</div>
+      <div class="category-grid" id="category-grid"></div>
+      <div id="category-other" class="section-hidden" style="margin-top:8px;">
+        <label>기타 직접 입력</label>
+        <textarea id="category-other-input" rows="2" placeholder="예: 두 점 사이 거리 계산 함수"></textarea>
+      </div>
+    </div>
+
+    <!-- 단계 2: 요구사항 선택/입력 -->
+    <div class="step section-hidden" id="step-requirements">
+      <div class="step-title">2. 요구사항 선택 · 수정</div>
+      <div id="selected-category-name" style="color:var(--muted); font-size:0.8rem; margin-bottom:8px;"></div>
+      <div id="choice-list"></div>
+      <div id="choice-params" class="section-hidden" style="margin-top:8px;">
+        <!-- 파라미터 수정 UI (동적으로 생성) -->
+      </div>
+      <div id="direct-req-row" class="section-hidden" style="margin-top:8px;">
+        <label>직접 요구사항 입력</label>
+        <textarea id="direct-req" rows="2" placeholder="예: score가 90점 이상이면 A, 80점 이상 90점 미만이면 B, 그 외 C"></textarea>
+      </div>
+      <button class="secondary" id="btn-prev-category" style="margin-top:12px;">← 카테고리 되돌아가기</button>
+            <button id="btn-make-answer-table" style="margin-top:8px;">정답표 만들기</button>
+          </div>
+
+    <!-- 단계 3: 정답표 + 미정 질문 (Solar ① 호출 결과) -->
+    <div class="step section-hidden" id="step-answer">
+      <div class="step-title">3. 요구사항 확인 · 정답표</div>
+      <div id="answer-table-container"></div>
+      <div id="questions-container" style="margin-top:12px;"></div>
+      <div style="margin-top:12px; display:flex; gap:8px;">
+        <button id="btn-confirm-answer">확정 · 다음</button>
+        <button class="secondary" id="btn-edit-requirements">요구사항 수정</button>
+      </div>
+    </div>
+
+    <!-- 단계 4: 코드 + 테스트 입력 -->
+    <div class="step section-hidden" id="step-code">
+      <div class="step-title">4. AI가 만든 코드 · 테스트 입력</div>
+      <label>파이썬 코드</label>
+      <textarea id="input-code" rows="6" placeholder="def f(x):&#10;    return x * 2"></textarea>
+      <label>테스트 코드 (파이썬)</label>
+      <textarea id="input-tests" rows="4" placeholder="assert f(3) == 6&#10;assert f(0) == 0"></textarea>
+      <div style="margin-top:12px; display:flex; gap:8px;">
+        <button id="btn-run">실행 · 판정</button>
+        <button class="secondary" id="btn-example">성적 등급 예시 불러오기</button>
+        <button class="secondary" id="btn-back-answer">← 정답표로 돌아가기</button>
+      </div>
+    </div>
+
+    <!-- 단계 5: 결과 -->
+    <div class="step section-hidden" id="step-result">
+      <div class="step-title">5. 판정 결과</div>
+      <div id="result-summary" class="summary"></div>
+      <div id="result-first-look" style="color:var(--muted); font-size:0.8rem; margin-bottom:12px;"></div>
+      <table class="answer-table" id="result-table">
+        <thead>
+          <tr>
+            <th>테스트 이름</th>
+            <th>판정</th>
+            <th>요구사항</th>
+            <th>입력값</th>
+            <th>요구사항 기준 정답</th>
+            <th>테스트 기대값</th>
+            <th>실제 결과</th>
+          </tr>
+        </thead>
+        <tbody id="result-tbody"></tbody>
+      </table>
+      <div class="legend" id="legend"></div>
+      <div style="margin-top:16px;">
+        <button class="secondary" id="btn-new">새 검사 시작</button>
+      </div>
+    </div>
+
+    <!-- 실행 상태 -->
+    <div id="status" style="color:var(--muted); font-size:0.8rem; margin-top:12px; min-height:1.5em;"></div>
+  </div>
+
+  <script>
+    // ------------------------------------------------------------------
+    // 상태
+    // ------------------------------------------------------------------
+    const state = {
+      categoryId: null,
+      selectedChoiceIndex: null,
+      params: {},
+      directReq: "",
+      answerTable: null,       // Solar ① 결과: [{req_id, sentence, normal_input, normal_answer, boundary_input, boundary_answer, source}]
+      questions: [],           // 미정 질문 목록
+      confirmed: false,
+      code: "",
+      tests: "",
+    };
+
+    // ------------------------------------------------------------------
+    // 카테고리 데이터 (requirements/choices.json에서 가져옴 — 배포 후)
+    // ------------------------------------------------------------------
+    let categories = [];
+
+    async function loadChoices() {
+      try {
+        const res = await fetch("requirements/choices.json");
+        if (!res.ok) throw new Error("choices.json 로드 실패");
+        const data = await res.json();
+        categories = Array.isArray(data) ? data : data.categories;
+      } catch (e) {
+        console.warn("choices.json 로드 실패, 내장 기본값 사용:", e);
+        categories = [
+          {
+            id: "score",
+            name: "점수·등급 계산",
+            choices: [
+              { label: "90점 이상 A, 80점 이상 90점 미만 B, 80점 미만 C", params: { a: 90, b: 80, grade_a: "A", grade_b: "B", grade_c: "C" } },
+              { label: "100점 만점, 90점 이상 합격/미만 불합격", params: { pass_mark: 90, pass_label: "합격", fail_label: "불합격" } },
+              { label: "직접 입력", params: {} }
+            ]
+          },
+          { id: "unit", name: "단위·공식 계산", choices: [{ label: "직접 입력", params: {} }] },
+          { id: "text", name: "글자 정리", choices: [{ label: "직접 입력", params: {} }] },
+          { id: "sensor", name: "센서·데이터 거르기", choices: [{ label: "직접 입력", params: {} }] },
+          { id: "other", name: "기타", choices: [{ label: "직접 입력", params: {} }] }
+        ];
+      }
+      renderCategories();
+    }
+
+    // ------------------------------------------------------------------
+    // 카테고리 렌더링
+    // ------------------------------------------------------------------
+    function renderCategories() {
+      const grid = document.getElementById("category-grid");
+      grid.innerHTML = "";
+      categories.forEach(cat => {
+        const btn = document.createElement("button");
+        btn.className = "category-btn" + (state.categoryId === cat.id ? " active" : "");
+        btn.textContent = cat.name;
+        btn.onclick = () => selectCategory(cat.id);
+        grid.appendChild(btn);
+      });
+    }
+
+    function selectCategory(catId) {
+      state.categoryId = catId;
+      state.selectedChoiceIndex = null;
+      state.params = {};
+      state.directReq = "";
+      const cat = categories.find(c => c.id === catId);
+      document.getElementById("category-other").classList.add("section-hidden");
+      renderCategories();
+      if (cat) {
+        document.getElementById("selected-category-name").textContent = cat.name;
+        renderChoices(cat.choices);
+        document.getElementById("step-requirements").classList.remove("section-hidden");
+      }
+    }
+
+    function renderChoices(choices) {
+      const list = document.getElementById("choice-list");
+      list.innerHTML = "";
+      choices.forEach((c, i) => {
+        const btn = document.createElement("button");
+        btn.className = "choice-btn" + (state.selectedChoiceIndex === i ? " selected" : "");
+        btn.textContent = c.label;
+        btn.onclick = () => selectChoice(i);
+        list.appendChild(btn);
+      });
+    }
+
+    function selectChoice(index) {
+      state.selectedChoiceIndex = index;
+      const cat = categories.find(c => c.id === state.categoryId);
+      const choice = cat.choices[index];
+      state.params = { ...(choice.params || {}) };
+      state.directReq = "";
+      document.getElementById("choice-params").classList.add("section-hidden");
+      document.getElementById("direct-req-row").classList.add("section-hidden");
+      renderChoices(cat.choices);
+      renderParams(choice);
+    }
+
+    function renderParams(choice) {
+      const container = document.getElementById("choice-params");
+      container.innerHTML = "";
+      if (!choice.template || Object.keys(state.params).length === 0) {
+        container.classList.add("section-hidden");
+        return;
+      }
+      container.classList.remove("section-hidden");
+      container.textContent = "템플릿: " + choice.template;
+      // 파라미터를 수정 가능한 입력으로 표시
+      const paramKeys = Object.keys(state.params);
+      if (paramKeys.length > 0) {
+        const paramDiv = document.createElement("div");
+        paramDiv.style.marginTop = "8px";
+        paramDiv.style.fontSize = "0.75rem";
+        paramDiv.style.color = "var(--muted)";
+        paramDiv.textContent = "숫자만 바꿔 검사할 수 있습니다. 바꾸지 않으면 위 문장 그대로 확정됩니다.";
+        container.appendChild(paramDiv);
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // 단계 이동
+    // ------------------------------------------------------------------
+    function showStep(stepId) {
+      document.querySelectorAll(".step").forEach(el => el.classList.add("section-hidden"));
+      document.getElementById(stepId).classList.remove("section-hidden");
+    }
+
+    document.getElementById("btn-prev-category").onclick = () => {
+      state.categoryId = null;
+      document.getElementById("step-requirements").classList.add("section-hidden");
+      document.getElementById("step-category").classList.remove("section-hidden");
+      renderCategories();
+    };
+
+    // ------------------------------------------------------------------
+    // Solar 연동 함수 (배포 후 실제 엔드포인트로 교체)
+    // ------------------------------------------------------------------
+    const SOLAR_API = "/api/analyze";  // 같은 Vercel 프로젝트 내 서버 함수
+
+    async function callSolarStep1(requirementsText) {
+      const res = await fetch(SOLAR_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "step1", requirements: requirementsText })
+      });
+      if (!res.ok) throw new Error(`Solar 호출 실패: ${res.status}`);
+      return res.json();
+    }
+
+    async function callSolarStep2(code, tests, answerTable) {
+      const res = await fetch(SOLAR_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "step2", code, tests, answer_table: answerTable })
+      });
+      if (!res.ok) throw new Error(`Solar 호출 실패: ${res.status}`);
+      return res.json();
+    }
+
+    // ------------------------------------------------------------------
+    // 실행 함수 (배포 후 실제 엔드포인트로 교체)
+    // ------------------------------------------------------------------
+    const EXECUTE_API = "https://pass-and-prejudice-execute.vercel.app/api/run_compare";
+
+    async function runCompare(casesPayload) {
+      const res = await fetch(EXECUTE_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(casesPayload)
+      });
+      if (!res.ok) throw new Error(`실행 호출 실패: ${res.status}`);
+      return res.json();
+    }
+
+    // ------------------------------------------------------------------
+    // 예제 데이터
+    // ------------------------------------------------------------------
+    const exampleData = {
+      requirements: "score가 90점 이상이면 A, 80점 이상 90점 미만이면 B, 80점 미만이면 C",
+      code: `def grade(score):
+    if score > 90:
+        return "A"
+    elif score >= 80:
+        return "B"
+    else:
+        return "C"`,
+      tests: `assert grade(95) == "A"
+assert grade(85) == "B"
+assert grade(75) == "C"
+assert grade(90) == "B"`,
+    };
+
+    document.getElementById("btn-example").onclick = () => {
+          document.getElementById("input-code").value = exampleData.code;
+          document.getElementById("input-tests").value = exampleData.tests;
+          state.code = exampleData.code;
+          state.tests = exampleData.tests;
+          // 예시용 정답표는 answerTable이 없을 때만 사용
+          if (!state.answerTable) {
+            const exampleAnswerTable = [
+              { req_id: "R1", sentence: "score가 90점 이상이면 A", normal_input: [95], normal_answer: "A", boundary_input: [90], boundary_answer: "A", source: "요구사항" },
+              { req_id: "R2", sentence: "80점 이상 90점 미만이면 B", normal_input: [85], normal_answer: "B", boundary_input: [80], boundary_answer: "B", source: "요구사항" },
+              { req_id: "R3", sentence: "80점 미만이면 C", normal_input: [75], normal_answer: "C", boundary_input: [80], boundary_answer: "B(단, 경계값 처리는 요구사항에 명시 안 됨)", source: "요구사항" },
+            ];
+            state.answerTable = exampleAnswerTable;
+          }
+          state.confirmed = true;
+          setStatus("예시 데이터가 채워졌습니다. 실행 버튼을 누르세요.");
+        };
+
+    // ------------------------------------------------------------------
+    // 실행 버튼
+    // ------------------------------------------------------------------
+    document.getElementById("btn-run").onclick = async () => {
+      const code = document.getElementById("input-code").value.trim();
+      const tests = document.getElementById("input-tests").value.trim();
+      if (!code) { setStatus("코드를 입력해 주세요."); return; }
+      if (!state.confirmed) { setStatus("요구사항을 먼저 확정해 주세요."); return; }
+
+      setStatus("Solar ② 호출 중... 테스트에서 정보 추출 중");
+      try {
+        // 1. Solar ②: 테스트에서 함수명·입력·기대값·값 확인 여부 추출
+        const step2Result = await callSolarStep2(code, tests, state.answerTable);
+        // 2. 서버 코드가 정답표 + 추출 사례로 compare.py 입력 생성
+        const casesPayload = step2Result.cases;  // 서버 생성
+        setStatus("코드 실행 중...");
+        const compareResult = await runCompare({
+          code: code,
+          function_name: step2Result.function_name || "f",
+          cases: casesPayload,
+        });
+        renderResult(compareResult);
+      } catch (e) {
+        setStatus("오류: " + e.message);
+        console.error(e);
+      }
+    };
+
+    function renderResult(result) {
+      showStep("step-result");
+
+      // 요약
+      const summaryEl = document.getElementById("result-summary");
+      summaryEl.innerHTML = `
+        <div class="summary-label">이번에 비교한 사례 기준</div>
+        <div>${result.summary || "결과 없음"}</div>
+      `;
+
+      // 먼저 볼 곳
+      const firstLook = document.getElementById("result-first-look");
+      const biased = result.results?.filter(r => r.verdict === "베낌");
+      const missedBugs = result.results?.filter(r => r.verdict === "테스트가 놓친 버그");
+      const lines = [];
+      if (biased.length > 0) lines.push(`🚨 편견 ${biased.length}개 — 먼저 보세요`);
+      if (missedBugs.length > 0) lines.push(`🐛 놓친 버그 ${missedBugs.length}개 — 그다음 보세요`);
+      firstLook.textContent = lines.join(" · ") || "먼저 볼 사항 없음";
+
+      // 표
+      const tbody = document.getElementById("result-tbody");
+      tbody.innerHTML = "";
+      if (result.results) {
+        result.results.forEach(r => {
+          const row = document.createElement("tr");
+          const verdictClass = classifyVerdict(r.verdict);
+          row.innerHTML = `
+            <td>${r.label}</td>
+            <td><span class="verdict ${verdictClass}">${symbolForVerdict(r.verdict)} ${verdictDisplayName(r.verdict)}</span>${r.verdict === "베낌" ? `<br><small style="color:var(--muted);font-size:0.7rem;">테스트 기대값과 실제 결과가 둘 다 요구사항 정답과 다름</small>` : ""}</td>
+            <td style="font-size:0.75rem;">${r.requirement ? r.requirement : "—"}</td>
+            <td>${jsonDisplay(r.input)}</td>
+            <td>${jsonDisplay(r.expected_answer)}</td>
+            <td>${jsonDisplay(r.expected_test)}</td>
+            <td>${jsonDisplay(r.actual_output)}</td>
+          `;
+          tbody.appendChild(row);
+        });
+      }
+
+      // ❓·💥 별도 표시
+      const unknowns = result.results?.filter(r => r.verdict === "판단 불가" || r.verdict === "실행 오류");
+      if (unknowns && unknowns.length > 0) {
+        const div = document.createElement("div");
+        div.style.marginTop = "8px";
+        div.style.color = "var(--muted)";
+        div.style.fontSize = "0.8rem";
+        div.textContent = `※ 판단 불가·실행 오류 ${unknowns.length}개는 위 표에 포함됐으며, 별도 확인이 필요합니다.`;
+        document.getElementById("result-table").after(div);
+      }
+
+      // 범례
+      renderLegend();
+    }
+
+    function classifyVerdict(verdict) {
+      if (verdict === "요구사항에서 옴") return "ok";
+      if (verdict === "베낌") return "bad";
+      if (verdict === "테스트 기대값 틀림" || verdict === "값 안 봄" || verdict === "테스트 없음(코드는 맞음)" || verdict === "테스트가 놓친 버그" || verdict === "판단 불가") return "warn";
+      if (verdict === "실행 오류") return "unknown";
+      return "unknown";
+    }
+
+    function symbolForVerdict(verdict) {
+      const map = {
+        "요구사항에서 옴": "✅",
+        "베낌": "🚨",
+        "테스트 기대값 틀림": "⚠️",
+        "값 안 봄": "⚠️",
+        "테스트 없음(코드는 맞음)": "⚠️",
+        "테스트가 놓친 버그": "⚠️",
+        "판단 불가": "⚠️",
+        "실행 오류": "💥",
+      };
+      return map[verdict] || "⚪";
+    }
+
+    function verdictDisplayName(verdict) {
+      const map = {
+        "요구사항에서 옴": "근거 있는 통과",
+        "베낌": "편견",
+        "테스트 기대값 틀림": "확인 필요",
+        "값 안 봄": "확인 필요",
+        "테스트 없음(코드는 맞음)": "확인 필요",
+        "테스트가 놓친 버그": "확인 필요",
+        "판단 불가": "확인 필요",
+        "실행 오류": "실행 안 됨",
+      };
+      return map[verdict] || "확인 필요";
+    }
+
+    function renderLegend() {
+      const legend = document.getElementById("legend");
+      legend.innerHTML = `
+        <div class="legend-item"><span class="verdict ok">✅ 근거 있는 통과</span> — 요구사항 정답 = 테스트 기대값 = 실제 결과</div>
+        <div class="legend-item"><span class="verdict bad">🚨 편견</span> — 테스트 기대값이 실제 결과와 같고 요구사항과 다름 (틀린 코드 답을 정답으로 믿음)</div>
+        <div class="legend-item"><span class="verdict warn">⚠️ 확인 필요</span> — 맞는 코드를 틀렸다고 함(테스트 기대값 틀림) / 테스트가 이 값을 안 봄(값 안 봄) / 검사 없음(테스트 없음, 코드 맞음) / 검사 없음·실제도 다름(놓친 버그) / 판단할 수 없음(판단 불가)</div>
+        <div class="legend-item"><span class="verdict unknown">💥 실행 안 됨</span> — 문법 오류·시간 초과 등 실행 실패, 판정 못 함</div>
+      `;
+    }
+
+    function jsonDisplay(val) {
+      if (val === null || val === undefined) return "—";
+      try {
+        return JSON.stringify(val);
+      } catch {
+        return String(val);
+      }
+    }
+
+    function setStatus(msg) {
+      document.getElementById("status").textContent = msg;
+    }
+
+    // ------------------------------------------------------------------
+    // 확정 버튼 (Solar ① 호출 후 정답표 표시 가정)
+    // ------------------------------------------------------------------
+    document.getElementById("btn-confirm-answer").onclick = () => {
+      state.confirmed = true;
+      showStep("step-code");
+      setStatus("요구사항 확정됨. 코드와 테스트를 입력해 주세요.");
+    };
+
+    document.getElementById("btn-edit-requirements").onclick = () => {
+      state.confirmed = false;
+      state.answerTable = null;
+      showStep("step-requirements");
+      setStatus("요구사항을 다시 선택하세요.");
+    };
+
+    document.getElementById("btn-new").onclick = () => {
+      state.categoryId = null;
+      state.answerTable = null;
+      state.confirmed = false;
+      state.code = "";
+      state.tests = "";
+      document.getElementById("input-code").value = "";
+      document.getElementById("input-tests").value = "";
+      showStep("step-category");
+      renderCategories();
+      setStatus("");
+    };
+
+    // ------------------------------------------------------------------
+    // 초기화
+    // ------------------------------------------------------------------
+    loadChoices();
+
+    // ------------------------------------------------------------------
+    // 정답표 렌더링
+    // ------------------------------------------------------------------
+    function renderAnswerTable(table) {
+      const container = document.getElementById("answer-table-container");
+      if (!table || table.length === 0) {
+        container.innerHTML = "<p>정답표가 없습니다.</p>";
+        return;
+      }
+      let html = '<table class="answer-table"><thead><tr>';
+      html += '<th>요구사항 ID</th><th>정상 입력값</th><th>정상 정답</th><th>경계 입력값</th><th>경계 정답</th><th>출처</th>';
+      html += '</tr></thead><tbody>';
+      table.forEach(row => {
+        html += '<tr>';
+        html += `<td>${row.req_id || ""}</td>`;
+        html += `<td>${jsonDisplay(row.normal_input)}</td>`;
+        html += `<td>${jsonDisplay(row.normal_answer)}</td>`;
+        html += `<td>${jsonDisplay(row.boundary_input)}</td>`;
+        html += `<td>${jsonDisplay(row.boundary_answer)}</td>`;
+        html += `<td>${row.source || ""}</td>`;
+        html += '</tr>';
+      });
+      html += '</tbody></table>';
+      container.innerHTML = html;
+    }
+
+    function renderQuestions(questions) {
+      const container = document.getElementById("questions-container");
+      if (!questions || questions.length === 0) {
+        container.innerHTML = "<p>미정 질문 없음</p>";
+        return;
+      }
+      let html = '<div style="margin-top:8px;"><strong>미정 질문 (' + questions.length + '개)</strong>';
+      questions.forEach((q) => {
+        const label = typeof q === "string" ? q : (q.req_id ? q.req_id + ": " + (q.sentence || "") : (q.sentence || String(q)));
+        html += `<div style="margin-top:8px; padding:8px; background:var(--bg); border:1px solid:var(--border); border-radius:4px;">`;
+        html += `<small style="color:var(--muted);">${label}</small>`;
+        html += `</div>`;
+      });
+      html += '</div>';
+      container.innerHTML = html;
+    }
+
+    // ------------------------------------------------------------------
+    // 정답표 만들기 버튼
+    // ------------------------------------------------------------------
+    document.getElementById("btn-make-answer-table").onclick = async () => {
+      let reqText = "";
+
+      if (state.directReq && state.directReq.trim()) {
+        reqText = state.directReq.trim();
+      } else if (state.selectedChoiceIndex !== null && state.categoryId) {
+        const cat = categories.find(c => c.id === state.categoryId);
+        if (cat && cat.choices[state.selectedChoiceIndex]) {
+          const choice = cat.choices[state.selectedChoiceIndex];
+          if (choice.label === "직접 입력") {
+            setStatus("직접 요구사항 입력을 작성해 주세요.");
+            return;
+          }
+          reqText = choice.label;
+        }
+      }
+
+      if (!reqText) {
+        setStatus("요구사항을 선택해 주세요.");
+        return;
+      }
+
+      setStatus("Solar가 요구사항만 보고 정답표를 만드는 중...");
+      try {
+        const result = await callSolarStep1(reqText);
+        state.answerTable = result.answer_table;
+        if (!state.answerTable || !Array.isArray(state.answerTable)) {
+          setStatus("정답표를 받지 못했습니다. 응답: " + JSON.stringify(result));
+          console.error(result);
+          return;
+        }
+        renderAnswerTable(state.answerTable);
+        renderQuestions(result.questions);
+        state.confirmed = true;
+        showStep("step-answer");
+        setStatus("정답표가 만들어졌습니다. 확인하고 확정 · 다음을 누르세요.");
+      } catch (e) {
+        setStatus("오류: " + e.message);
+        console.error(e);
+      }
+    };
+
+    // 직접 요구사항 입력 textarea 핸들러
+    document.getElementById("direct-req").oninput = (e) => {
+      state.directReq = e.target.value;
+    };
+  </script>
+</body>
+</html>

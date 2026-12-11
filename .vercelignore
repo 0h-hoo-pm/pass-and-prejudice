@@ -1,0 +1,6 @@
+execute/
+node_modules/
+__pycache__/
+.git/
+.vercel/
+.env*

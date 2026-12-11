@@ -1,0 +1,24 @@
+# 로컬 테스트 파일
+execute/test_*.json
+
+# 환경변수 파일 (공개 금지)
+.env
+.env.*
+!env.example
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python 캐시
+__pycache__/
+*.pyc
+
+.vercel
+.env*
